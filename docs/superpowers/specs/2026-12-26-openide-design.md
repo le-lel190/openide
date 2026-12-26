@@ -17,20 +17,24 @@ and self-owned.
 - An agent panel that can read, search, edit files and run commands in the open folder, with the
   user approving changes.
 - Edit the current selection with a prompt (Ctrl+K).
+- A terminal at the bottom, where the user runs Claude Code, opencode, Codex or any other tool.
+- **Follow mode (user's request):** while an agent is working, in the terminal or in the built-in
+  panel, every file it edits is brought to the centre editor with the change animated as a diff.
 - A settings screen that adds an LLM provider in under a minute, including local models.
 - Runs on Windows first (the developer's machine); nothing in the code should block macOS/Linux.
 
 ## Non-goals for the first version (named so they are not forgotten)
 
-Integrated terminal, language servers (go-to-definition, diagnostics), AI autocomplete as you type,
-git panel, project-wide search UI, split editors, multiple windows, extensions/plugins, debugger,
-MCP servers, per-provider native APIs, auto-update, installers.
-The terminal is the first thing to add after v1.
+AI autocomplete as you type, split editors, multiple windows, MCP servers, per-provider native
+APIs, auto-update, installers. Language servers, git panel, project-wide search, debugger and
+plugins are not written by hand: they arrive through VS Code extension support, designed in
+`2026-12-26-openide-extensions-design.md`, which follows this version.
 
 ## Anti-goals
 
 - Not a recreation of VS Code or of the opencode desktop app: same genre and theme, own product.
-- No dependency on the opencode server, CLI or `opencode-rune` crates (user's decision).
+- The built-in agent does not depend on the opencode server or CLI (user's decision). Running
+  opencode, Claude Code or Codex in the terminal is the user's choice and is supported, not required.
 - API keys never written into a project folder or a file that could be committed.
 - The agent never touches files outside the open folder and never edits or runs anything without
   the approval rule below.
@@ -110,6 +114,36 @@ status bar. Sidebars resize and collapse.
 - Files that are binary or larger than 5 MB open as a "can't edit" notice, not in the editor.
 - Status bar: line/column, language, active model, agent state.
 
+### Terminal
+
+- A bottom panel (Ctrl+`), resizable, with tabs for several terminals. Each runs the user's
+  default shell in the open folder through the OS pseudo-terminal (ConPTY on Windows).
+- Enough terminal emulation for full-screen programs (Claude Code, opencode, Codex, vim): colours,
+  cursor movement, alternate screen, mouse wheel scrollback, resize, copy and paste, clickable
+  `path:line` that opens the file.
+- Built from `portable-pty` (the pseudo-terminal) and `alacritty_terminal` (the screen model),
+  drawn with Rune text. opencode's own Rune terminal crate was checked and cannot be used: it
+  only speaks to the opencode server.
+
+### Follow mode
+
+- The folder watcher already knows when a file changes on disk. In follow mode, a change the user
+  did not make in the editor opens that file in the centre (in a preview tab that is reused),
+  scrolls to the first changed line, and shows the change as an inline diff: removed lines fade
+  out in red, added lines fade in green, then settle after about two seconds into normal text
+  with change marks in the gutter.
+- "Before" is the text OpenIDE last had for that file: the open tab's text, else a copy kept from
+  an earlier follow, else the version in git `HEAD`, else nothing (the file shows as all new).
+- Several files changing at once queue up; each is shown for at least a moment, and a burst of
+  more than a handful collapses into a "N files changed" list in the status bar that the user can
+  click through. Follow never steals the keyboard: focus stays where it was, and a tab with
+  unsaved edits is never replaced or reloaded.
+- Follow turns on by itself while an agent is running: the built-in agent, or a process named
+  `claude`, `opencode`, `codex`, `aider`, `gemini`, `amp` or `goose` (list in settings) running
+  under one of the terminals. A status-bar switch forces it on or off.
+- A "Changes" list for the session (files touched, with their diffs against the "before" copy)
+  lets the user review what the agent did and revert one file.
+
 ### LLM providers and settings
 
 - **One wire protocol:** OpenAI-compatible chat completions with streaming and tool calls. This
@@ -167,6 +201,8 @@ why and keeps the tab dirty.
 3. Providers and settings, plus a plain streaming chat in the agent panel.
 4. Agent tools, approvals, diffs, confinement.
 5. Edit selection (Ctrl+K).
+6. Terminal panel.
+7. Follow mode.
 
 Each step ends in something that runs.
 
@@ -179,5 +215,5 @@ size, timeout); preset list contents; config directory name.
 ## Builder's calls, not yet confirmed by the user
 
 Two crates; one wire protocol for every provider; keys in the OS credential store; the
-approval rule; no terminal, language servers or autocomplete in v1; Ctrl+K included in v1;
+approval rule; no as-you-type autocomplete in v1; terminal built on `portable-pty` + `alacritty_terminal`; follow mode's trigger list and timings; Ctrl+K included in v1;
 in-memory chat history.
